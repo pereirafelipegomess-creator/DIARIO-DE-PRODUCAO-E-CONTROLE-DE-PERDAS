@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>La Serenissima - Gestão OEE</title>
+    
+    <!-- Tailwind CSS (Estilização) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            green: '#007a33', // Verde La Sereníssima
+                            darkGreen: '#005c26',
+                            red: '#e31837',   // Vermelho La Sereníssima
+                            darkRed: '#b3122b',
+                        }
+                    },
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Lucide Icons, SheetJS (Excel) e jsPDF (PDF) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; overflow-x: hidden; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-green-200">
+
+    <!-- TELA DE LOGIN -->
+    <div id="view-auth" class="fixed inset-0 bg-slate-900 z-50 flex items-center justify-center p-4 fade-in bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-800 via-slate-900 to-black">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 border-t-8 border-brand-green relative overflow-hidden">
+            <div class="text-center mb-6 relative z-10">
+                <div class="bg-brand-green/10 text-brand-green w-20 h-20 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-brand-green/20">
+                    <i data-lucide="shield-check" class="w-10 h-10"></i>
+                </div>
+                <h1 class="text-3xl font-black text-slate-800 tracking-tight">LA SERENISSIMA</h1>
+                <p class="text-xs font-black text-brand-red uppercase tracking-widest mt-1">Sistema de Gestão OEE</p>
+                <p class="text-[10px] text-slate-400 font-semibold mt-2 uppercase tracking-widest">Qualidade • Controle • Confiabilidade</p>
+            </div>
+
+            <div class="flex bg-slate-100 p-1.5 rounded-2xl mb-6 relative z-10">
+                <button type="button" onclick="setAuthMethod('cred')" id="btn-cred" class="flex-1 py-3 text-[11px] font-black rounded-xl bg-white shadow-sm text-brand-green transition-all">E-mail / Senha</button>
+                <button type="button" onclick="setAuthMethod('google')" id="btn-google" class="flex-1 py-3 text-[11px] font-black rounded-xl text-slate-500 hover:text-slate-700 transition-all">Google SSO</button>
+                <button type="button" onclick="setAuthMethod('magic')" id="btn-magic" class="flex-1 py-3 text-[11px] font-black rounded-xl text-slate-500 hover:text-slate-700 transition-all">Magic Link</button>
+            </div>
+
+            <form id="form-login" class="space-y-4 relative z-10">
+                <div id="box-email">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5 ml-1">E-mail Corporativo</label>
+                    <input type="email" id="login-email" value="pereira.felipegomess@gmail.com" required class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold text-slate-700 bg-slate-50 focus:border-brand-green focus:bg-white focus:outline-none transition" />
+                </div>
+                <div id="box-pass">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5 ml-1">Senha de Acesso</label>
+                    <input type="password" id="login-pass" value="06082023Aa@" required class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold text-slate-700 bg-slate-50 focus:border-brand-green focus:bg-white focus:outline-none transition" />
+                </div>
+                <button type="submit" id="btn-submit-login" class="w-full py-4 mt-2 bg-brand-green hover:bg-brand-darkGreen text-white font-black rounded-2xl shadow-lg flex items-center justify-center gap-2 transition active:scale-95 text-sm uppercase tracking-wider">
+                    Entrar no Sistema
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- APP PRINCIPAL -->
+    <div id="view-app" class="hidden min-h-screen flex flex-col">
+        
+        <!-- Header -->
+        <header class="bg-brand-green text-white shadow-lg sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-white/10 p-2.5 rounded-xl backdrop-blur-sm border border-white/20 shadow-inner"><i data-lucide="factory" class="w-6 h-6"></i></div>
+                    <div>
+                        <h1 class="font-black text-lg tracking-wider leading-none">LA SERENISSIMA</h1>
+                        <span class="text-[11px] text-green-100 font-medium tracking-wide">Nome do Sistema: <span class="font-bold text-white">Gestão OEE</span></span>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <div class="hidden md:block text-right">
+                        <p class="text-[10px] text-green-200 uppercase font-black tracking-widest">Usuário Logado</p>
+                        <p id="lbl-user" class="text-xs font-bold truncate max-w-[200px]">admin@...</p>
+                    </div>
+                    <button onclick="logout()" class="p-2 bg-black/20 hover:bg-black/30 rounded-xl transition" title="Sair"><i data-lucide="log-out" class="w-5 h-5"></i></button>
+                </div>
+            </div>
+
+            <!-- Navegação (Abas) -->
+            <div class="bg-brand-darkGreen px-4 flex space-x-1 overflow-x-auto no-scrollbar shadow-inner">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex items-center space-x-2 py-3.5 px-4 font-bold text-sm whitespace-nowrap border-b-4 border-brand-red text-white bg-white/10 transition">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i><span>Dashboard</span>
+                </button>
+                <button onclick="switchTab('novo')" id="nav-novo" class="flex items-center space-x-2 py-3.5 px-4 font-bold text-sm whitespace-nowrap border-b-4 border-transparent text-green-100 hover:text-white transition">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i><span>Apontamento</span>
+                </button>
+                <button onclick="switchTab('historico')" id="nav-historico" class="flex items-center space-x-2 py-3.5 px-4 font-bold text-sm whitespace-nowrap border-b-4 border-transparent text-green-100 hover:text-white transition">
+                    <i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Histórico (Auditoria)</span>
+                </button>
+                <button onclick="switchTab('cadastros')" id="nav-cadastros" class="flex items-center space-x-2 py-3.5 px-4 font-bold text-sm whitespace-nowrap border-b-4 border-transparent text-green-100 hover:text-white transition">
+                    <i data-lucide="settings" class="w-4 h-4"></i><span>Cadastros Base</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Container Principal -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 pb-24">
+            
+            <!-- DASHBOARD -->
+            <div id="content-dashboard" class="space-y-6 fade-in">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200">
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Produção Aprovada</p>
+                        <p id="d-pacotes" class="text-3xl font-black text-slate-800 mt-1">0</p>
+                        <p id="d-kg" class="text-xs text-slate-500 mt-1 font-bold">0.0 Kg Líquidos</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200">
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">OEE da Planta</p>
+                        <p id="d-oee" class="text-3xl font-black text-brand-green mt-1">0.0%</p>
+                        <p class="text-xs text-slate-500 mt-1 font-bold">Eficiência Média</p>
+                    </div>
+                    <div id="d-card-mp" class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200">
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Perda Leite (MP)</p>
+                        <p id="d-mp-kg" class="text-3xl font-black text-slate-800 mt-1">0.0 kg</p>
+                        <p id="d-mp-pct" class="text-xs text-brand-green mt-1 font-bold">Média: 0.00%</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200">
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Perda Embalagem</p>
+                        <p id="d-emb-kg" class="text-3xl font-black text-slate-800 mt-1">0.0 kg</p>
+                        <p id="d-rej" class="text-xs text-slate-500 mt-1 font-bold">0 Rejeitos</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+                        <h3 class="font-black text-sm text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2"><i data-lucide="trending-up" class="w-5 h-5 text-brand-red"></i> Ofensores de Perda (Leite)</h3>
+                        <div id="d-rank-mp" class="space-y-3"></div>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+                        <h3 class="font-black text-sm text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2"><i data-lucide="factory" class="w-5 h-5 text-brand-green"></i> OEE por Máquina</h3>
+                        <div id="d-rank-oee" class="space-y-5"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- NOVO LANÇAMENTO (MOTOR REATIVO) -->
+            <div id="content-novo" class="hidden space-y-6 fade-in pb-20">
+                
+                <!-- Alertas -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div id="alert-quality" class="hidden bg-brand-red text-white p-5 rounded-3xl shadow-lg items-center space-x-4 animate-pulse">
+                        <i data-lucide="shield-alert" class="w-10 h-10 flex-shrink-0"></i>
+                        <div>
+                            <p class="font-black text-sm uppercase tracking-widest">Alerta de Qualidade</p>
+                            <p id="alert-quality-msg" class="text-xs mt-1 font-bold opacity-90">Fora da especificação.</p>
+                        </div>
+                    </div>
+                    <div id="alert-meta" class="hidden bg-red-50 border-2 border-brand-red text-brand-red p-5 rounded-3xl shadow-sm items-center space-x-4">
+                        <i data-lucide="alert-triangle" class="w-10 h-10 flex-shrink-0"></i>
+                        <div>
+                            <p class="font-black text-sm uppercase tracking-widest">Indicador Fora da Meta</p>
+                            <p id="alert-meta-msg" class="text-xs mt-1 font-bold">Perda MP acima do teto de 0,35%.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="form-lancamento" class="space-y-6">
+                    <div class="bg-white p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200">
+                        <h2 class="text-sm font-black text-slate-800 uppercase tracking-widest border-b border-slate-100 pb-4 mb-5 flex items-center gap-3">
+                            <i data-lucide="calendar-clock" class="w-5 h-5 text-brand-green"></i> Onde e Quando
+                        </h2>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-5">
+                            <div><label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Data</label><input type="date" id="f-date" required class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none" /></div>
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Turno Oficial</label>
+                                <select id="f-turno" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none">
+                                    <option value="1">Turno 1 (07:00 - 16:45)</option>
+                                    <option value="2">Turno 2 (17:00 - 02:45)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Máquina (Linha)</label>
+                                <select id="f-machine" onchange="updateProductsList(); runCalculations();" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none"></select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Produto (SKU - Descrição)</label>
+                                <select id="f-product" onchange="runCalculations()" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none"></select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200 relative">
+                        <div class="absolute top-0 right-0 p-4 hidden md:block">
+                            <div class="bg-green-50 px-4 py-2 rounded-xl border border-green-100 flex flex-col items-end">
+                                <span class="text-[10px] font-black uppercase tracking-widest text-brand-green">Capacidade Matriz</span>
+                                <span id="lbl-bpm" class="text-xl font-black text-slate-800">0 Pct/h</span>
+                            </div>
+                        </div>
+                        <h2 class="text-sm font-black text-slate-800 uppercase tracking-widest border-b border-slate-100 pb-4 mb-5 flex items-center gap-3">
+                            <i data-lucide="scale" class="w-5 h-5 text-brand-green"></i> Apontamentos da Balança
+                        </h2>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                            <div><label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Disponibilidade (Horas)</label><input type="number" step="any" inputmode="decimal" id="f-disp" oninput="runCalculations()" required placeholder="Ex: 7.5" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-black text-xl bg-slate-50 focus:bg-white focus:border-brand-green focus:outline-none shadow-inner" /></div>
+                            <div><label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Volume Aceito (Pacotes)</label><input type="number" inputmode="numeric" id="f-vol" oninput="runCalculations()" required placeholder="Ex: 22000" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-black text-xl bg-slate-50 focus:bg-white focus:border-brand-green focus:outline-none shadow-inner" /></div>
+                            <div><label id="lbl-peso-ref" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Média Peso Real (g)</label><input type="number" step="any" inputmode="decimal" id="f-peso" oninput="runCalculations()" required placeholder="0.0" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-black text-xl bg-slate-50 focus:bg-white focus:outline-none shadow-inner transition-colors" /></div>
+                            <div><label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Rejeitos Peso Baixo</label><input type="number" inputmode="numeric" id="f-rej-b" oninput="runCalculations()" required placeholder="0" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-black text-xl bg-slate-50 focus:bg-white focus:border-brand-green focus:outline-none shadow-inner" /></div>
+                            <div><label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Rejeitos Peso Alto</label><input type="number" inputmode="numeric" id="f-rej-a" oninput="runCalculations()" required placeholder="0" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-black text-xl bg-slate-50 focus:bg-white focus:border-brand-green focus:outline-none shadow-inner" /></div>
+                        </div>
+                    </div>
+
+                    <!-- Motor Reativo -->
+                    <div class="bg-slate-900 p-6 md:p-8 rounded-[2rem] shadow-2xl relative overflow-hidden border-t-8 border-brand-green">
+                        <div class="absolute top-0 right-0 w-64 h-64 bg-brand-green/10 rounded-full -translate-y-32 translate-x-32 blur-3xl"></div>
+                        <h3 class="text-[10px] font-black uppercase text-green-400 tracking-widest mb-6 flex items-center gap-3">
+                            <i data-lucide="refresh-ccw" class="w-4 h-4 animate-spin opacity-70"></i> Motor Reativo (Calculado em Tempo Real)
+                        </h3>
+                        <div class="grid grid-cols-2 md:grid-cols-6 gap-4 relative z-10">
+                            <div class="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/50"><span class="text-[9px] uppercase font-black text-slate-400 block mb-1">Rejeitos</span><span id="r-rej" class="text-2xl font-black text-white">0</span></div>
+                            <div class="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/50"><span class="text-[9px] uppercase font-black text-slate-400 block mb-1">Prd. Líquida</span><span id="r-liq" class="text-2xl font-black text-white">0.0 <span class="text-[10px]">Kg</span></span></div>
+                            <div class="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/50"><span class="text-[9px] uppercase font-black text-slate-400 block mb-1">Perda Emb.</span><span id="r-emb" class="text-2xl font-black text-amber-400">0.0 <span class="text-[10px]">Kg</span></span></div>
+                            <div class="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/50"><span class="text-[9px] uppercase font-black text-slate-400 block mb-1">Perda Leite</span><span id="r-mpkg" class="text-2xl font-black text-amber-400">0.0 <span class="text-[10px]">Kg</span></span></div>
+                            <div id="r-box-mppct" class="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/50"><span id="r-lbl-mppct" class="text-[9px] uppercase font-black text-slate-400 block mb-1">% Perda Leite</span><span id="r-mppct" class="text-2xl font-black text-green-400">0.00%</span></div>
+                            <div class="bg-brand-green/20 p-4 rounded-2xl border border-brand-green/50 shadow-[0_0_15px_rgba(0,122,51,0.2)]"><span class="text-[9px] uppercase font-black text-green-200 block mb-1">OEE Operacional</span><span id="r-oee" class="text-2xl font-black text-white">0.0%</span></div>
+                        </div>
+                    </div>
+
+                    <div class="fixed bottom-6 left-4 right-4 md:left-auto md:right-8 md:w-96 z-50">
+                        <button type="submit" class="w-full py-5 bg-brand-green hover:bg-brand-darkGreen text-white font-black rounded-3xl shadow-[0_10px_30px_rgba(0,122,51,0.4)] flex items-center justify-center gap-3 text-lg uppercase tracking-widest border border-green-400/30 transition-transform active:scale-95">
+                            <i data-lucide="save" class="w-6 h-6"></i> Registrar Lançamento
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- HISTÓRICO -->
+            <div id="content-historico" class="hidden space-y-6 fade-in">
+                <div class="bg-white p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-6 border-b border-slate-100 pb-6">
+                        <h2 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-3"><i data-lucide="filter" class="w-5 h-5 text-brand-green"></i> Filtros & Exportação</h2>
+                        <div class="flex gap-3 w-full md:w-auto">
+                            <button onclick="exportarExcel()" class="flex-1 md:flex-none px-6 py-3.5 bg-slate-800 hover:bg-slate-900 text-white font-black rounded-xl text-xs flex items-center justify-center gap-2 uppercase tracking-widest shadow-sm">
+                                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Excel (.xlsx)
+                            </button>
+                            <button onclick="exportarPDF()" class="flex-1 md:flex-none px-6 py-3.5 bg-brand-red hover:bg-brand-darkRed text-white font-black rounded-xl text-xs flex items-center justify-center gap-2 uppercase tracking-widest shadow-sm">
+                                <i data-lucide="file-text" class="w-4 h-4"></i> Relatório PDF
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <div><label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Data Específica</label><input type="date" id="fil-date" onchange="renderHistory()" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none" /></div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 ml-1">Linha (Equipamento)</label>
+                            <select id="fil-mach" onchange="renderHistory()" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none"></select>
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="document.getElementById('fil-date').value=''; document.getElementById('fil-mach').value='all'; renderHistory();" class="w-full py-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-black rounded-2xl text-xs uppercase tracking-widest transition-colors">
+                                Limpar Filtros
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-[2rem] shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto p-1">
+                        <table id="table-historico" class="w-full text-left border-collapse min-w-[900px]">
+                            <thead>
+                                <tr class="bg-brand-green text-white text-[10px] font-black uppercase tracking-widest">
+                                    <th class="p-5 rounded-tl-xl">Data/Turno</th>
+                                    <th class="p-5">Máquina</th>
+                                    <th class="p-5">Produto (SKU)</th>
+                                    <th class="p-5">OEE</th>
+                                    <th class="p-5">Perda MP</th>
+                                    <th class="p-5 text-center rounded-tr-xl">Auditoria</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-history" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CADASTROS BASE -->
+            <div id="content-cadastros" class="hidden space-y-6 fade-in">
+                <div class="flex flex-wrap gap-3 border-b border-slate-200 pb-5">
+                    <button onclick="switchCad('machines')" id="tab-c-machines" class="px-6 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center bg-brand-green text-white shadow-lg"><i data-lucide="factory" class="w-4 h-4 mr-2"></i> 1. Linhas Industriais</button>
+                    <button onclick="switchCad('products')" id="tab-c-products" class="px-6 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center bg-white text-slate-500 border border-slate-200"><i data-lucide="package" class="w-4 h-4 mr-2"></i> 2. Portfólio SKUs</button>
+                    <button onclick="switchCad('matrix')" id="tab-c-matrix" class="px-6 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center bg-white text-slate-500 border border-slate-200"><i data-lucide="layers" class="w-4 h-4 mr-2"></i> 3. Matriz (BPM)</button>
+                </div>
+
+                <div id="cad-machines" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200">
+                        <h3 class="font-black text-sm uppercase mb-6 text-slate-800 tracking-widest flex items-center gap-2"><i data-lucide="plus-circle" class="w-5 h-5 text-brand-green"></i> Nova Máquina</h3>
+                        <form id="form-cad-mach" class="space-y-5">
+                            <input type="text" id="cm-cod" required placeholder="Código (Ex: L01)" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none" />
+                            <input type="text" id="cm-nome" required placeholder="Nome (Ex: Envase 1)" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none" />
+                            <button type="submit" class="w-full py-4 bg-brand-green hover:bg-brand-darkGreen text-white font-black rounded-2xl text-xs uppercase tracking-widest shadow-md">Salvar Máquina</button>
+                        </form>
+                    </div>
+                    <div class="bg-white p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200">
+                        <h3 class="font-black text-sm uppercase mb-6 text-slate-800 tracking-widest">Painel de Linhas</h3>
+                        <div id="list-machines" class="space-y-3 max-h-[350px] overflow-y-auto pr-2 no-scrollbar"></div>
+                    </div>
+                </div>
+
+                <div id="cad-products" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-1 bg-white p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200">
+                        <h3 class="font-black text-sm uppercase mb-6 text-slate-800 tracking-widest flex items-center gap-2"><i data-lucide="plus-circle" class="w-5 h-5 text-brand-green"></i> Injetar SKU</h3>
+                        <form id="form-cad-prod" class="space-y-4">
+                            <input type="number" id="cp-sku" required placeholder="SKU Numérico" class="w-full px-5 py-3 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 text-sm focus:border-brand-green focus:outline-none" />
+                            <input type="text" id="cp-desc" required placeholder="Descrição / Receita" class="w-full px-5 py-3 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 text-sm focus:border-brand-green focus:outline-none" />
+                            <input type="number" step="any" id="cp-peso" required placeholder="Peso Nominal (Kg)" class="w-full px-5 py-3 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 text-sm focus:border-brand-green focus:outline-none" />
+                            <input type="number" step="any" id="cp-tara" required placeholder="Tara do Filme (g)" class="w-full px-5 py-3 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 text-sm focus:border-brand-green focus:outline-none" />
+                            <div class="flex gap-3">
+                                <input type="number" step="any" id="cp-min" required placeholder="Mín. (g)" class="w-1/2 px-5 py-3 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 text-sm focus:border-brand-green focus:outline-none" />
+                                <input type="number" step="any" id="cp-max" required placeholder="Máx. (g)" class="w-1/2 px-5 py-3 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 text-sm focus:border-brand-green focus:outline-none" />
+                            </div>
+                            <button type="submit" class="w-full py-4 bg-brand-green hover:bg-brand-darkGreen text-white font-black rounded-2xl text-xs uppercase tracking-widest mt-2 shadow-md">Salvar Produto</button>
+                        </form>
+                    </div>
+                    <div class="lg:col-span-2 bg-white p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200">
+                        <h3 class="font-black text-sm uppercase mb-6 text-slate-800 tracking-widest">Portfólio La Serenísima (18 SKUs)</h3>
+                        <div id="list-products" class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[500px] overflow-y-auto pr-2 no-scrollbar"></div>
+                    </div>
+                </div>
+
+                <div id="cad-matrix" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200">
+                        <h3 class="font-black text-sm uppercase mb-6 text-slate-800 tracking-widest flex items-center gap-2"><i data-lucide="layers" class="w-5 h-5 text-brand-green"></i> Estabelecer BPM</h3>
+                        <form id="form-cad-mat" class="space-y-5">
+                            <select id="cmat-mach" required class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none"></select>
+                            <select id="cmat-prod" required class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 focus:border-brand-green focus:outline-none"></select>
+                            <input type="number" id="cmat-bpm" required placeholder="Velocidade (BPM)" class="w-full px-5 py-4 border-2 border-slate-200 rounded-2xl font-bold bg-slate-50 text-sm focus:border-brand-green focus:outline-none" />
+                            <button type="submit" class="w-full py-4 bg-brand-green text-white font-black rounded-2xl text-xs uppercase tracking-widest shadow-md">Vincular Matriz</button>
+                        </form>
+                    </div>
+                    <div class="bg-white p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200">
+                        <h3 class="font-black text-sm uppercase mb-6 text-slate-800 tracking-widest">Matrizes Analíticas</h3>
+                        <div id="list-matrix" class="space-y-3 max-h-[450px] overflow-y-auto pr-2 no-scrollbar"></div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div id="toast" class="fixed bottom-6 right-4 left-4 md:left-auto md:right-6 z-[200] hidden">
+        <div id="toast-bg" class="px-5 py-4 rounded-2xl shadow-2xl text-white font-bold flex items-center space-x-3 bg-brand-green">
+            <span id="toast-icon"><i data-lucide="check-circle-2" class="w-6 h-6"></i></span>
+            <span id="toast-msg" class="text-sm">Mensagem</span>
+        </div>
+    </div>
+
+    <script>
+        // Inicialização de Ícones
+        lucide.createIcons();
+
+        // ---------------------------------------------------------
+        // BANCO DE DADOS (Simulação Supabase com LocalStorage)
+        // ---------------------------------------------------------
+        const generateId = () => crypto.randomUUID();
+
+        const seedMachines = [
+            { id: 'm1', codigo: 'L01', nome: 'Envase 1', ativo: true },
+            { id: 'm2', codigo: 'L02', nome: 'Envase 2', ativo: true },
+            { id: 'm3', codigo: 'L03', nome: 'Envase 3', ativo: true },
+            { id: 'm4', codigo: 'L04', nome: 'Envase 4', ativo: true },
+            { id: 'm5', codigo: 'L05', nome: 'Envase 5', ativo: true },
+            { id: 'm6', codigo: 'L06', nome: 'Envase 6', ativo: true }
+        ];
+
+        const seedProducts = [
+            { id: 'p1', sku: 531, descricao: 'LPI 200g Sc', peso_nominal_g: 0.200, tara_padrao_g: 4.4, limite_minimo_g: 199.5, limite_maximo_g: 205.0, ativo: true },
+            { id: 'p2', sku: 532, descricao: 'LPI 200g Pouch', peso_nominal_g: 0.200, tara_padrao_g: 4.4, limite_minimo_g: 199.5, limite_maximo_g: 205.0, ativo: true },
+            { id: 'p3', sku: 533, descricao: 'LPDI 200g Sc', peso_nominal_g: 0.200, tara_padrao_g: 4.4, limite_minimo_g: 199.5, limite_maximo_g: 205.0, ativo: true },
+            { id: 'p4', sku: 590, descricao: 'LPI 400g Sc', peso_nominal_g: 0.400, tara_padrao_g: 6.2, limite_minimo_g: 399.5, limite_maximo_g: 405.0, ativo: true },
+            { id: 'p5', sku: 571, descricao: 'LPIIV 1kg Sc', peso_nominal_g: 1.000, tara_padrao_g: 11.0, limite_minimo_g: 998.0, limite_maximo_g: 1012.0, ativo: true },
+            { id: 'p6', sku: 574, descricao: 'LPIIV 1kg Pouch', peso_nominal_g: 1.000, tara_padrao_g: 11.0, limite_minimo_g: 998.0, limite_maximo_g: 1012.0, ativo: true },
+            { id: 'p7', sku: 642, descricao: 'LPIIV 1kg Sachê Esp.', peso_nominal_g: 1.000, tara_padrao_g: 11.0, limite_minimo_g: 998.0, limite_maximo_g: 1012.0, ativo: true },
+            { id: 'p8', sku: 580, descricao: 'LPI c/ Vitamina 200g', peso_nominal_g: 0.200, tara_padrao_g: 7.1, limite_minimo_g: 198.0, limite_maximo_g: 207.0, ativo: true },
+            { id: 'p9', sku: 587, descricao: 'LPIIV 200g Sc', peso_nominal_g: 0.200, tara_padrao_g: 7.1, limite_minimo_g: 198.0, limite_maximo_g: 207.0, ativo: true },
+            { id: 'p10', sku: 652, descricao: 'LPDI 200g Pouch', peso_nominal_g: 0.200, tara_padrao_g: 7.1, limite_minimo_g: 198.0, limite_maximo_g: 207.0, ativo: true },
+            { id: 'p11', sku: 653, descricao: 'LPII Zero Lac. 200g', peso_nominal_g: 0.200, tara_padrao_g: 7.1, limite_minimo_g: 198.0, limite_maximo_g: 207.0, ativo: true },
+            { id: 'p12', sku: 599, descricao: 'LPDI 300g Sc', peso_nominal_g: 0.300, tara_padrao_g: 9.5, limite_minimo_g: 298.0, limite_maximo_g: 307.0, ativo: true },
+            { id: 'p13', sku: 651, descricao: 'LPII Zero Lac. 300g', peso_nominal_g: 0.300, tara_padrao_g: 9.5, limite_minimo_g: 298.0, limite_maximo_g: 307.0, ativo: true },
+            { id: 'p14', sku: 576, descricao: 'LPIIV 400g Pouch', peso_nominal_g: 0.400, tara_padrao_g: 9.5, limite_minimo_g: 398.0, limite_maximo_g: 407.0, ativo: true },
+            { id: 'p15', sku: 579, descricao: 'LPI c/ Vit. 400g', peso_nominal_g: 0.400, tara_padrao_g: 9.5, limite_minimo_g: 398.0, limite_maximo_g: 407.0, ativo: true },
+            { id: 'p16', sku: 654, descricao: 'LPIIV 700g Sc', peso_nominal_g: 0.700, tara_padrao_g: 14.9, limite_minimo_g: 698.0, limite_maximo_g: 710.0, ativo: true },
+            { id: 'p17', sku: 655, descricao: 'LPIV 700g Pouch', peso_nominal_g: 0.700, tara_padrao_g: 14.9, limite_minimo_g: 698.0, limite_maximo_g: 710.0, ativo: true },
+            { id: 'p18', sku: 647, descricao: 'LPDI 500g Sc', peso_nominal_g: 0.500, tara_padrao_g: 12.9, limite_minimo_g: 498.0, limite_maximo_g: 510.0, ativo: true }
+        ];
+
+        let seedMatrix = [];
+        const createSeedMatrix = () => {
+            const m12 = ['m1', 'm2'], m34 = ['m3', 'm4'], m56 = ['m5', 'm6'];
+            const pGroup1 = [0,1,2,3,4,5,6], pGroup2 = [7,8,9,10,11,12,13,14,15,16,17], pGroup3 = [7,8];
+            pGroup1.forEach(i => m12.forEach(m => seedMatrix.push({ id: generateId(), machine_id: m, product_id: seedProducts[i].id, capacidade_nominal: 50 * 60, bpm: 50 })));
+            pGroup2.forEach(i => m34.forEach(m => seedMatrix.push({ id: generateId(), machine_id: m, product_id: seedProducts[i].id, capacidade_nominal: 45 * 60, bpm: 45 })));
+            pGroup3.forEach(i => m56.forEach(m => seedMatrix.push({ id: generateId(), machine_id: m, product_id: seedProducts[i].id, capacidade_nominal: 55 * 60, bpm: 55 })));
+        };
+        createSeedMatrix();
+
+        let db = {
+            machines: JSON.parse(localStorage.getItem('ls_mac')) || seedMachines,
+            products: JSON.parse(localStorage.getItem('ls_prd')) || seedProducts,
+            matrix: JSON.parse(localStorage.getItem('ls_mat')) || seedMatrix,
+            logs: JSON.parse(localStorage.getItem('ls_log')) || []
+        };
+        let currentUser = null;
+
+        const saveDB = () => {
+            localStorage.setItem('ls_mac', JSON.stringify(db.machines));
+            localStorage.setItem('ls_prd', JSON.stringify(db.products));
+            localStorage.setItem('ls_mat', JSON.stringify(db.matrix));
+            localStorage.setItem('ls_log', JSON.stringify(db.logs));
+            updateUI();
+        };
+
+        const showToast = (msg, type = 'success') => {
+            const toast = document.getElementById('toast');
+            const bg = document.getElementById('toast-bg');
+            document.getElementById('toast-msg').innerText = msg;
+            
+            if (type === 'error') {
+                bg.className = 'px-5 py-4 rounded-2xl shadow-2xl text-white font-bold flex items-center space-x-3 bg-brand-red';
+                document.getElementById('toast-icon').innerHTML = '<i data-lucide="x-circle" class="w-6 h-6"></i>';
+            } else {
+                bg.className = 'px-5 py-4 rounded-2xl shadow-2xl text-white font-bold flex items-center space-x-3 bg-brand-green';
+                document.getElementById('toast-icon').innerHTML = '<i data-lucide="check-circle-2" class="w-6 h-6"></i>';
+            }
+            lucide.createIcons();
+            toast.classList.remove('hidden');
+            toast.classList.add('animate-bounce');
+            setTimeout(() => toast.classList.add('hidden'), 4500);
+        };
+
+        let currentAuthMethod = 'cred';
+
+        window.setAuthMethod = (method) => {
+            currentAuthMethod = method;
+            ['cred', 'google', 'magic'].forEach(m => {
+                const btn = document.getElementById(`btn-${m}`);
+                if (m === method) {
+                    btn.className = 'flex-1 py-3 text-[11px] font-black rounded-xl bg-white shadow-sm text-brand-green transition-all';
+                } else {
+                    btn.className = 'flex-1 py-3 text-[11px] font-black rounded-xl text-slate-500 hover:text-slate-700 transition-all';
+                }
+            });
+
+            const boxEmail = document.getElementById('box-email');
+            const boxPass = document.getElementById('box-pass');
+            const btnSubmit = document.getElementById('btn-submit-login');
+            const emailInput = document.getElementById('login-email');
+
+            boxEmail.classList.remove('hidden');
+            emailInput.required = true;
+
+            if (method === 'cred') {
+                boxPass.classList.remove('hidden');
+                document.getElementById('login-pass').required = true;
+                btnSubmit.innerText = 'Entrar no Sistema';
+            } else if (method === 'google') {
+                boxPass.classList.add('hidden');
+                boxEmail.classList.add('hidden');
+                emailInput.required = false;
+                document.getElementById('login-pass').required = false;
+                btnSubmit.innerText = 'Continuar com Google SSO';
+            } else if (method === 'magic') {
+                boxPass.classList.add('hidden');
+                document.getElementById('login-pass').required = false;
+                btnSubmit.innerText = 'Receber Link Mágico';
+            }
+        };
+
+        document.getElementById('form-login').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const btnSubmit = document.getElementById('btn-submit-login');
+            const originalText = btnSubmit.innerText;
+            btnSubmit.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Processando...';
+            lucide.createIcons();
+            
+            setTimeout(() => {
+                btnSubmit.innerText = originalText;
+                
+                if (currentAuthMethod === 'google') {
+                    currentUser = 'sso.google@laserenissima.com.br';
+                } else {
+                    currentUser = document.getElementById('login-email').value;
+                    const pass = document.getElementById('login-pass').value;
+                    
+                    if (currentAuthMethod === 'cred' && currentUser === 'pereira.felipegomess@gmail.com' && pass !== '06082023Aa@') {
+                        showToast('Senha de Admin Master incorreta.', 'error');
+                        return;
+                    }
+                    if (currentAuthMethod === 'magic') {
+                        showToast('Link Mágico enviado para seu e-mail corporativo.', 'success');
+                    }
+                }
+                
+                document.getElementById('lbl-user').innerText = currentUser;
+                document.getElementById('view-auth').classList.add('hidden');
+                document.getElementById('view-app').classList.remove('hidden');
+                
+                // Set data de hoje no form
+                document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+                updateUI();
+                showToast(`Autenticado com sucesso.`);
+            }, 800);
+        });
+
+        const logout = () => {
+            currentUser = null;
+            document.getElementById('view-app').classList.add('hidden');
+            document.getElementById('view-auth').classList.remove('hidden');
+            showToast('Sessão encerrada.');
+        };
+
+        const switchTab = (tab) => {
+            ['dashboard', 'novo', 'historico', 'cadastros'].forEach(t => {
+                document.getElementById(`content-${t}`).classList.add('hidden');
+                document.getElementById(`nav-${t}`).className = 'flex items-center space-x-2 py-3.5 px-4 font-bold text-sm whitespace-nowrap border-b-4 border-transparent text-green-100 hover:text-white transition';
+            });
+            document.getElementById(`content-${tab}`).classList.remove('hidden');
+            document.getElementById(`nav-${tab}`).className = 'flex items-center space-x-2 py-3.5 px-4 font-bold text-sm whitespace-nowrap border-b-4 border-brand-red text-white bg-white/10 transition';
+            if(tab === 'novo') updateProductsList();
+        };
+
+        const switchCad = (tab) => {
+            ['machines', 'products', 'matrix'].forEach(t => {
+                document.getElementById(`cad-${t}`).classList.add('hidden');
+                document.getElementById(`tab-c-${t}`).className = 'px-6 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center bg-white text-slate-500 border border-slate-200';
+            });
+            document.getElementById(`cad-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-c-${tab}`).className = 'px-6 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center bg-brand-green text-white shadow-lg';
+        };
+
+        const populateSelects = () => {
+            const mHtml = db.machines.filter(m => m.ativo).map(m => `<option value="${m.id}">${m.nome}</option>`).join('');
+            const fMach = document.getElementById('f-machine');
+            const currM = fMach.value;
+            fMach.innerHTML = mHtml;
+            if(currM && mHtml.includes(currM)) fMach.value = currM;
+
+            document.getElementById('cmat-mach').innerHTML = mHtml;
+            document.getElementById('cmat-prod').innerHTML = db.products.filter(p => p.ativo).map(p => `<option value="${p.id}">${p.sku} - ${p.descricao}</option>`).join('');
+            document.getElementById('fil-mach').innerHTML = '<option value="all">Todas as Linhas</option>' + mHtml;
+            
+            updateProductsList();
+        };
+
+        const updateProductsList = () => {
+            const mId = document.getElementById('f-machine').value;
+            const pSelect = document.getElementById('f-product');
+            if(!mId) return;
+
+            const validPIds = db.matrix.filter(mx => mx.machine_id === mId).map(mx => mx.product_id);
+            const prods = db.products.filter(p => validPIds.includes(p.id) && p.ativo);
+            const pList = prods.length > 0 ? prods : db.products.filter(p=>p.ativo); // Fallback
+            
+            const currP = pSelect.value;
+            pSelect.innerHTML = pList.map(p => `<option value="${p.id}">${p.sku} - ${p.descricao} (${p.peso_nominal_g*1000}g)</option>`).join('');
+            if(currP && pList.find(p => p.id === currP)) pSelect.value = currP;
+            else if(pList.length > 0) pSelect.value = pList[0].id;
+            
+            runCalculations();
+        };
+
+        const runCalculations = () => {
+            const mId = document.getElementById('f-machine').value;
+            const pId = document.getElementById('f-product').value;
+            const prod = db.products.find(p => p.id === pId);
+            const mx = db.matrix.find(x => x.machine_id === mId && x.product_id === pId);
+            
+            const capNominal = mx ? mx.capacidade_nominal : 0;
+            document.getElementById('lbl-bpm').innerText = `${capNominal} Pct/h`;
+            
+            if(!prod) return;
+            const pesoNomG = prod.peso_nominal_g * 1000;
+            document.getElementById('lbl-peso-ref').innerText = `Média Peso Real (g) - Ref: ${pesoNomG}g`;
+
+            const disp = parseFloat(document.getElementById('f-disp').value) || 0;
+            const vol = parseFloat(document.getElementById('f-vol').value) || 0;
+            const peso = parseFloat(document.getElementById('f-peso').value) || 0;
+            const rejB = parseFloat(document.getElementById('f-rej-b').value) || 0;
+            const rejA = parseFloat(document.getElementById('f-rej-a').value) || 0;
+
+            const totalRej = rejB + rejA;
+            const prodLiq = (vol * prod.peso_nominal_g);
+            const perdaEmb = (totalRej * prod.tara_padrao_g) / 1000;
+            const perdaMp = (vol * Math.max(0, peso - pesoNomG)) / 1000;
+            const perdaMpPct = prodLiq > 0 ? (perdaMp / prodLiq) * 100 : 0;
+            const oee = (disp > 0 && capNominal > 0) ? (((vol + totalRej) / (disp * capNominal)) * 100) : 0;
+
+            document.getElementById('r-rej').innerText = `${totalRej}`;
+            document.getElementById('r-liq').innerHTML = `${prodLiq.toFixed(1)} <span class="text-[10px]">Kg</span>`;
+            document.getElementById('r-emb').innerHTML = `${perdaEmb.toFixed(2)} <span class="text-[10px]">Kg</span>`;
+            document.getElementById('r-mpkg').innerHTML = `${perdaMp.toFixed(2)} <span class="text-[10px]">Kg</span>`;
+            document.getElementById('r-mppct').innerText = `${perdaMpPct.toFixed(2)}%`;
+            document.getElementById('r-oee').innerText = `${oee.toFixed(1)}%`;
+
+            // Alertas
+            const isQualityErr = peso > 0 && (peso < prod.limite_minimo_g || peso > prod.limite_maximo_g);
+            const qAlert = document.getElementById('alert-quality');
+            if(isQualityErr) {
+                qAlert.classList.remove('hidden'); qAlert.classList.add('flex');
+                document.getElementById('alert-quality-msg').innerText = `Limites: ${prod.limite_minimo_g}g a ${prod.limite_maximo_g}g.`;
+                document.getElementById('f-peso').classList.add('border-brand-red', 'text-brand-red', 'bg-red-50');
+            } else {
+                qAlert.classList.add('hidden'); qAlert.classList.remove('flex');
+                document.getElementById('f-peso').classList.remove('border-brand-red', 'text-brand-red', 'bg-red-50');
+            }
+
+            const isMpErr = perdaMpPct > 0.35;
+            const mAlert = document.getElementById('alert-meta');
+            const mCard = document.getElementById('r-box-mppct');
+            const mLbl = document.getElementById('r-lbl-mppct');
+            const mVal = document.getElementById('r-mppct');
+
+            if(isMpErr) {
+                mAlert.classList.remove('hidden'); mAlert.classList.add('flex');
+                mCard.classList.replace('bg-slate-800/80', 'bg-red-950/80'); mCard.classList.replace('border-slate-700/50', 'border-brand-red/50');
+                mLbl.classList.replace('text-slate-400', 'text-red-300');
+                mVal.classList.replace('text-green-400', 'text-red-400');
+            } else {
+                mAlert.classList.add('hidden'); mAlert.classList.remove('flex');
+                mCard.classList.replace('bg-red-950/80', 'bg-slate-800/80'); mCard.classList.replace('border-brand-red/50', 'border-slate-700/50');
+                mLbl.classList.replace('text-red-300', 'text-slate-400');
+                mVal.classList.replace('text-red-400', 'text-green-400');
+            }
+        };
+
+        document.getElementById('form-lancamento').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const logData = {
+                shift_date: document.getElementById('f-date').value,
+                shift_number: document.getElementById('f-turno').value,
+                machine_id: document.getElementById('f-machine').value,
+                product_id: document.getElementById('f-product').value
+            };
+
+            const isDup = db.logs.find(l => !l.deleted_at && l.shift_date === logData.shift_date && l.shift_number === logData.shift_number && l.machine_id === logData.machine_id && l.product_id === logData.product_id);
+            if(isDup) { showToast('Lançamento duplicado! Edite no histórico.', 'error'); return; }
+
+            const p = db.products.find(x => x.id === logData.product_id);
+            const m = db.matrix.find(x => x.machine_id === logData.machine_id && x.product_id === logData.product_id);
+            
+            const disp = parseFloat(document.getElementById('f-disp').value);
+            const vol = parseFloat(document.getElementById('f-vol').value);
+            const peso = parseFloat(document.getElementById('f-peso').value);
+            const rB = parseFloat(document.getElementById('f-rej-b').value);
+            const rA = parseFloat(document.getElementById('f-rej-a').value);
+            const tRej = rB + rA;
+            const pLiq = vol * p.peso_nominal_g;
+            const pMp = (vol * Math.max(0, peso - (p.peso_nominal_g*1000))) / 1000;
+
+            db.logs.unshift({
+                id: generateId(),
+                ...logData,
+                availability_hours: disp,
+                accepted_volume: vol,
+                average_weight: peso,
+                total_rejects: tRej,
+                producao_liquida_kg: Number(pLiq.toFixed(3)),
+                calculated_efficiency: Number(document.getElementById('r-oee').innerText.replace('%','')),
+                calculated_mp_loss_kg: Number(pMp.toFixed(3)),
+                calculated_packaging_loss_kg: Number(document.getElementById('r-emb').innerText.replace(' Kg','')),
+                perda_mp_percent: Number(document.getElementById('r-mppct').innerText.replace('%','')),
+                created_at: new Date().toISOString(),
+                created_by: currentUser,
+                deleted_at: null
+            });
+
+            saveDB();
+            showToast('Lançamento Registrado com Sucesso!');
+            ['f-disp', 'f-vol', 'f-peso', 'f-rej-b', 'f-rej-a'].forEach(id => document.getElementById(id).value = '');
+            runCalculations();
+        });
+
+        const renderDashboard = () => {
+            const active = db.logs.filter(l => !l.deleted_at);
+            const tPct = active.reduce((acc, l) => acc + l.accepted_volume, 0);
+            const tLiq = active.reduce((acc, l) => acc + l.producao_liquida_kg, 0);
+            const tOee = active.length ? (active.reduce((acc, l) => acc + l.calculated_efficiency, 0) / active.length) : 0;
+            const tMp = active.reduce((acc, l) => acc + l.calculated_mp_loss_kg, 0);
+            const aMpPct = active.length ? (active.reduce((acc, l) => acc + l.perda_mp_percent, 0) / active.length) : 0;
+            const tEmb = active.reduce((acc, l) => acc + l.calculated_packaging_loss_kg, 0);
+            const tRej = active.reduce((acc, l) => acc + l.total_rejects, 0);
+
+            document.getElementById('d-pacotes').innerText = tPct.toLocaleString();
+            document.getElementById('d-kg').innerText = `${tLiq.toFixed(1)} Kg Líquidos`;
+            document.getElementById('d-oee').innerText = `${tOee.toFixed(1)}%`;
+            document.getElementById('d-mp-kg').innerText = `${tMp.toFixed(1)} kg`;
+            document.getElementById('d-mp-pct').innerText = `Média: ${aMpPct.toFixed(2)}%`;
+            document.getElementById('d-emb-kg').innerText = `${tEmb.toFixed(1)} kg`;
+            document.getElementById('d-rej').innerText = `${tRej} Rejeitos Totais`;
+
+            const mCard = document.getElementById('d-card-mp');
+            const mPct = document.getElementById('d-mp-pct');
+            if(aMpPct > 0.35) {
+                mCard.classList.replace('border-slate-200', 'border-brand-red'); mCard.classList.add('bg-red-50');
+                document.getElementById('d-mp-kg').classList.replace('text-slate-800', 'text-brand-red');
+                mPct.classList.replace('text-brand-green', 'text-brand-red');
+            } else {
+                mCard.classList.replace('border-brand-red', 'border-slate-200'); mCard.classList.remove('bg-red-50');
+                document.getElementById('d-mp-kg').classList.replace('text-brand-red', 'text-slate-800');
+                mPct.classList.replace('text-brand-red', 'text-brand-green');
+            }
+
+            let rankMp = '', rankOee = '';
+            db.machines.filter(m=>m.ativo).forEach(m => {
+                const ml = active.filter(l => l.machine_id === m.id);
+                const pKg = ml.reduce((acc, l) => acc + l.calculated_mp_loss_kg, 0);
+                const mOee = ml.length ? (ml.reduce((acc, l) => acc + l.calculated_efficiency, 0) / ml.length) : 0;
+                
+                rankMp += `
+                    <div class="flex items-center justify-between p-3.5 bg-slate-50 rounded-2xl border border-slate-100 hover:border-red-200 transition">
+                        <div class="flex items-center gap-3">
+                            <span class="w-10 h-10 rounded-xl bg-white shadow-sm border border-slate-200 text-brand-green font-black flex items-center justify-center text-xs">${m.codigo}</span>
+                            <span class="font-bold text-slate-700 text-sm">${m.nome}</span>
+                        </div>
+                        <span class="font-black text-brand-red text-lg">${pKg.toFixed(1)} <span class="text-xs text-slate-500">Kg</span></span>
+                    </div>`;
+
+                rankOee += `
+                    <div>
+                        <div class="flex justify-between text-[10px] font-black uppercase tracking-wider mb-2 text-slate-600">
+                            <span>${m.nome}</span>
+                            <span class="${mOee >= 80 ? 'text-brand-green' : 'text-brand-red'}">${mOee.toFixed(1)}%</span>
+                        </div>
+                        <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden border border-slate-200">
+                            <div class="h-full rounded-full transition-all duration-1000 ${mOee >= 80 ? 'bg-brand-green' : 'bg-amber-400'}" style="width: ${Math.min(100, mOee)}%"></div>
+                        </div>
+                    </div>`;
+            });
+            document.getElementById('d-rank-mp').innerHTML = rankMp || '<p class="text-xs text-slate-400 font-bold">Sem dados produtivos.</p>';
+            document.getElementById('d-rank-oee').innerHTML = rankOee || '<p class="text-xs text-slate-400 font-bold">Sem dados produtivos.</p>';
+        };
+
+        window.renderHistory = () => {
+            const fD = document.getElementById('fil-date').value;
+            const fM = document.getElementById('fil-mach').value;
+            const active = db.logs.filter(l => !l.deleted_at && (!fD || l.shift_date === fD) && (fM === 'all' || l.machine_id === fM));
+            
+            const tbody = document.getElementById('tbody-history');
+            if(active.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="p-12 text-center font-bold text-slate-400">Auditoria Vazia para os filtros atuais.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = active.map(l => {
+                const m = db.machines.find(x => x.id === l.machine_id);
+                const p = db.products.find(x => x.id === l.product_id);
+                const isBad = l.perda_mp_percent > 0.35;
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="p-5 font-bold text-slate-700 whitespace-nowrap">T${l.shift_number} <br><span class="text-[10px] font-normal text-slate-500">${l.shift_date.split('-').reverse().join('/')}</span></td>
+                        <td class="p-5 font-bold text-slate-800">${m?.nome}</td>
+                        <td class="p-5 text-slate-600 font-medium text-xs whitespace-nowrap">SKU ${p?.sku} - ${p?.descricao}</td>
+                        <td class="p-5"><span class="bg-green-100 text-brand-darkGreen px-2.5 py-1.5 rounded-lg font-black text-xs">${l.calculated_efficiency}%</span></td>
+                        <td class="p-5"><span class="px-2.5 py-1.5 rounded-lg font-black text-xs ${isBad ? 'bg-red-100 text-brand-red' : 'text-slate-600'}">${l.perda_mp_percent}%</span></td>
+                        <td class="p-5 text-center">
+                            <button onclick="softDelete('${l.id}')" class="p-2 text-slate-400 hover:text-brand-red hover:bg-red-50 rounded-xl transition" title="Soft Delete">
+                                <i data-lucide="trash-2" class="w-5 h-5"></i>
+                            </button>
+                        </td>
+                    </tr>`;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        window.softDelete = (id) => {
+            if(!confirm("Auditoria: Confirmar inativação do registro (Soft Delete)?")) return;
+            const log = db.logs.find(l => l.id === id);
+            if(log) {
+                log.deleted_at = new Date().toISOString();
+                log.deleted_by = currentUser;
+                saveDB();
+                showToast('Registro inativado pela auditoria.', 'success');
+            }
+        };
+
+        window.exportarExcel = () => {
+            const fD = document.getElementById('fil-date').value;
+            const fM = document.getElementById('fil-mach').value;
+            const active = db.logs.filter(l => !l.deleted_at && (!fD || l.shift_date === fD) && (fM === 'all' || l.machine_id === fM));
+            if(active.length===0){ showToast('Sem dados para exportar', 'error'); return; }
+            
+            const ws_data = [["Data", "Turno", "Maquina", "SKU", "OEE (%)", "Perda MP (Kg)", "Perda MP (%)", "Perda Embalagem (Kg)", "Autor"]];
+            active.forEach(l => {
+                ws_data.push([
+                    l.shift_date, l.shift_number, db.machines.find(x=>x.id===l.machine_id)?.nome, db.products.find(x=>x.id===l.product_id)?.sku,
+                    l.calculated_efficiency, l.calculated_mp_loss_kg, l.perda_mp_percent, l.calculated_packaging_loss_kg, l.created_by
+                ]);
+            });
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws_data), "Auditoria");
+            XLSX.writeFile(wb, `La_Serenissima_OEE.xlsx`);
+            showToast('Download do Excel concluído!');
+        };
+
+        window.exportarPDF = () => {
+            const doc = new jspdf.jsPDF('landscape');
+            doc.text("Auditoria de Producao - La Serenissima", 14, 15);
+            doc.autoTable({ html: '#table-historico', startY: 20 });
+            doc.save('La_Serenissima_OEE.pdf');
+            showToast('Relatório PDF gerado!');
+        };
+
+        const renderCadastros = () => {
+            document.getElementById('list-machines').innerHTML = db.machines.map(m => `
+                <div class="p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl flex justify-between items-center">
+                    <div><h4 class="font-black text-slate-800 text-sm">${m.nome}</h4><span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">${m.codigo}</span></div>
+                    <span class="text-[10px] font-black bg-green-100 text-brand-green px-2 py-1 rounded-lg uppercase tracking-widest">${m.ativo?'Ativo':'Inativo'}</span>
+                </div>
+            `).join('');
+
+            document.getElementById('list-products').innerHTML = db.products.map(p => `
+                <div class="p-5 border-2 border-slate-100 rounded-2xl bg-slate-50 relative">
+                    <span class="text-[10px] font-black text-white bg-slate-800 px-3 py-1 rounded-xl">SKU ${p.sku}</span>
+                    <h4 class="font-black text-slate-800 text-sm mt-3">${p.descricao} (${p.peso_nominal_g*1000}g)</h4>
+                    <div class="grid grid-cols-2 gap-2 text-xs bg-white p-3 rounded-xl border border-slate-100 mt-3">
+                        <div><span class="text-[9px] font-black uppercase text-slate-400 block mb-0.5">Tara</span><strong class="text-amber-600">${p.tara_padrao_g}g</strong></div>
+                        <div><span class="text-[9px] font-black uppercase text-slate-400 block mb-0.5">Qualidade</span><strong class="text-brand-red">${p.limite_minimo_g} - ${p.limite_maximo_g}g</strong></div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('list-matrix').innerHTML = db.matrix.map(m => `
+                <div class="p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl flex flex-col gap-2">
+                    <div class="flex justify-between items-center"><span class="font-black text-sm text-slate-800">${db.machines.find(x=>x.id===m.machine_id)?.nome}</span> <span class="text-[10px] bg-brand-green text-white font-black px-2.5 py-1 rounded-lg shadow-sm">${m.bpm} BPM</span></div>
+                    <span class="text-[10px] font-bold text-slate-500 bg-white px-3 py-2 border border-slate-100 rounded-xl">SKU ${db.products.find(x=>x.id===m.product_id)?.sku}</span>
+                </div>
+            `).join('');
+        };
+
+        // Submits dos Cadastros
+        document.getElementById('form-cad-mach').addEventListener('submit', (e) => { e.preventDefault(); db.machines.push({id: generateId(), codigo: document.getElementById('cm-cod').value, nome: document.getElementById('cm-nome').value, ativo: true}); saveDB(); showToast('Máquina salva!'); e.target.reset(); });
+        document.getElementById('form-cad-prod').addEventListener('submit', (e) => { e.preventDefault(); db.products.push({id: generateId(), sku: parseInt(document.getElementById('cp-sku').value), descricao: document.getElementById('cp-desc').value, peso_nominal_g: parseFloat(document.getElementById('cp-peso').value), tara_padrao_g: parseFloat(document.getElementById('cp-tara').value), limite_minimo_g: parseFloat(document.getElementById('cp-min').value), limite_maximo_g: parseFloat(document.getElementById('cp-max').value), ativo: true}); saveDB(); showToast('SKU injetado com sucesso!'); e.target.reset(); });
+        document.getElementById('form-cad-mat').addEventListener('submit', (e) => { e.preventDefault(); const bpm = parseInt(document.getElementById('cmat-bpm').value); db.matrix.push({id: generateId(), machine_id: document.getElementById('cmat-mach').value, product_id: document.getElementById('cmat-prod').value, bpm: bpm, capacidade_nominal: bpm * 60}); saveDB(); showToast('Velocidade vinculada!'); e.target.reset(); });
+
+        const updateUI = () => { populateSelects(); renderDashboard(); renderHistory(); renderCadastros(); };
+        
+        // Chamada Inicial
+        updateUI();
+
+    </script>
+</body>
+</html>
