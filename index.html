@@ -4,10 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Já Sereníssima - Diário de Produção</title>
-    <!-- Importa o Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        /* Identidade Visual - Verde e Vermelho[cite: 3] */
+        /* Paleta de Cores Oficial[cite: 3] */
         :root {
             --verde-primario: #008a4e;
             --vermelho-alerta: #d93025;
@@ -17,224 +16,164 @@
             font-family: Arial, sans-serif;
             background-color: var(--fundo);
             margin: 0;
-            padding-top: 70px; /* Espaço para o cabeçalho fixo */
+            display: flex; /* Layout para acomodar o menu lateral */
+            padding-top: 60px; /* Espaço do cabeçalho */
         }
         /* Cabeçalho Fixo[cite: 3] */
         header {
-            background-color: var(--verde-primario);
-            color: white;
+            background-color: white;
             position: fixed;
             top: 0;
             width: 100%;
             height: 60px;
             display: flex;
             align-items: center;
+            justify-content: space-between;
             padding: 0 20px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
             z-index: 1000;
+            box-sizing: border-box;
         }
-        header img { height: 40px; margin-right: 15px; }
+        header img { height: 45px; }
         
-        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        /* Menu Lateral Verde[cite: 3] */
+        .sidebar {
+            width: 250px;
+            background-color: var(--verde-primario);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 60px;
+            padding-top: 20px;
+        }
+        .sidebar button {
+            background: none;
+            color: white;
+            border: none;
+            padding: 15px 20px;
+            width: 100%;
+            text-align: left;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .sidebar button:hover, .sidebar button.ativo { background-color: #006b3c; }
+
+        /* Área Principal de Conteúdo */
+        .content {
+            margin-left: 250px;
+            padding: 20px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        
+        /* Esconder abas inativas */
+        .tela { display: none; }
+        .tela.ativa { display: block; }
+
+        /* Estilos do Formulário mantidos */
         .card { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
         h3 { color: var(--verde-primario); margin-top: 0; }
-        
         label { display: block; font-weight: bold; margin-top: 10px; font-size: 14px; }
         input, select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
         input[readonly] { background-color: #e9ecef; }
-        
-        .alerta-erro { background-color: var(--vermelho-alerta); color: white; padding: 10px; border-radius: 4px; margin-top: 15px; display: none; font-weight: bold; text-align: center; }
-        
-        /* Botões de Ação[cite: 3] */
-        button {
-            background-color: var(--verde-primario);
-            color: white;
-            border: none;
-            padding: 15px;
-            width: 100%;
-            font-size: 16px;
-            font-weight: bold;
-            border-radius: 4px;
-            cursor: pointer;
-            margin-top: 20px;
-        }
-        button:hover { background-color: #006b3c; }
-    </button>
+        .alerta-erro { background-color: var(--vermelho-alerta); color: white; padding: 10px; border-radius: 4px; margin-top: 15px; display: none; font-weight: bold; text-align: center; } /*[cite: 3] */
+        .btn-acao { background-color: var(--verde-primario); color: white; border: none; padding: 15px; width: 100%; font-size: 16px; font-weight: bold; border-radius: 4px; cursor: pointer; margin-top: 20px; } /*[cite: 3] */
     </style>
 </head>
 <body>
 
+    <!-- CABEÇALHO COM LOGO[cite: 3] -->
     <header>
-        <!-- Logotipo da Empresa[cite: 3] -->
-        <img src="LA SERENISSIMMA.png" alt="Logo Já Sereníssima" onerror="this.style.display='none'">
-        <h2>Diário de Produção</h2>
+        <img src="LA SERENISSIMMA.png" alt="Logo Já Sereníssima">
+        <div style="color: var(--verde-primario); font-weight: bold;">Técnico: Manutenção</div>
     </header>
 
-    <div class="container">
-        <div class="card">
-            <h3>1. Dados Gerais</h3>
-            <label>Data:</label>
-            <input type="date" id="dataTurno" required>
+    <!-- MENU LATERAL VERDE[cite: 3] -->
+    <div class="sidebar">
+        <button class="ativo" onclick="mudarTela('telaLancamento', this)">Lançamento Diário</button>
+        <button onclick="mudarTela('telaMaquinas', this)">Cadastrar Máquinas</button>
+        <button onclick="mudarTela('telaProdutos', this)">Cadastrar Produtos</button>
+        <button onclick="mudarTela('telaMatriz', this)">Matriz (Velocidade)</button>
+        <button onclick="mudarTela('telaRelatorios', this)">Histórico e Relatórios</button>
+    </div>
+
+    <!-- ÁREA DE CONTEÚDO -->
+    <div class="content">
+        
+        <!-- TELA 1: LANÇAMENTO DIÁRIO (O que já fizemos e testamos) -->
+        <div id="telaLancamento" class="tela ativa">
+            <h2>Novo Lançamento Diário</h2>
+            <div class="card">
+                <h3>1. Dados Gerais</h3>
+                <label>Data:</label> <input type="date" id="dataTurno">
+                <label>Turno:</label>
+                <select id="turno">
+                    <option value="1">Turno 1 (07:00 - 16:45)</option>
+                    <option value="2">Turno 2 (17:00 - 02:45)</option>
+                </select>
+                <label>Máquina:</label> <select id="maquina"></select>
+                <label>Produto:</label> <select id="produto"></select>
+            </div>
             
-            <label>Turno:</label>
-            <select id="turno" required>
-                <option value="1">Turno 1 (07:00 - 16:45)</option>
-                <option value="2">Turno 2 (17:00 - 02:45)</option>
-            </select>
-
-            <label>Máquina:</label>
-            <select id="maquina" required><option value="">Carregando...</option></select>
-
-            <label>Produto:</label>
-            <select id="produto" required><option value="">Carregando...</option></select>
+            <div class="card">
+                <h3>2. Apontamento</h3>
+                <label>Disponibilidade (Horas):</label> <input type="number" id="horas" oninput="calcularTudo()">
+                <label>Volume Aceito:</label> <input type="number" id="volume" oninput="calcularTudo()">
+                <label>Total de Rejeitos:</label> <input type="number" id="rejeitos" oninput="calcularTudo()">
+                <label>Média de Peso (g):</label> <input type="number" step="0.1" id="pesoMedia" oninput="calcularTudo()">
+            </div>
+            
+            <div class="card">
+                <h3>3. Indicadores</h3>
+                <label>Eficiência OEE (%):</label> <input type="text" id="oee" readonly>
+                <label>Perda Matéria-Prima (kg):</label> <input type="text" id="perdaMp" readonly>
+                <label>Perda Embalagem (kg):</label> <input type="text" id="perdaEmb" readonly>
+                <div id="alertaQualidade" class="alerta-erro">Atenção: Média fora das especificações!</div>
+            </div>
+            <button class="btn-acao" onclick="salvarLancamento()">SALVAR LANÇAMENTO</button>
         </div>
 
-        <div class="card">
-            <h3>2. Apontamento de Produção</h3>
-            <label>Disponibilidade (Horas):</label>
-            <input type="number" step="0.1" id="horas" required oninput="calcularTudo()">
-            
-            <label>Volume Aceito (Pacotes):</label>
-            <input type="number" id="volume" required oninput="calcularTudo()">
-            
-            <label>Total de Rejeitos (Pacotes):</label>
-            <input type="number" id="rejeitos" required oninput="calcularTudo()">
-            
-            <label>Média de Peso no Turno (g):</label>
-            <input type="number" step="0.1" id="pesoMedia" required oninput="calcularTudo()">
-        </div>
-
-        <div class="card">
-            <h3>3. Indicadores (Cálculo Automático)</h3>
-            <label>Eficiência OEE (%):</label>
-            <input type="text" id="oee" readonly>
-            
-            <label>Perda de Matéria-Prima (kg):</label>
-            <input type="text" id="perdaMp" readonly>
-            
-            <label>Perda de Embalagem (kg):</label>
-            <input type="text" id="perdaEmb" readonly>
-
-            <div id="alertaQualidade" class="alerta-erro">
-                Atenção: Média fora das especificações de Qualidade!
+        <!-- TELA 2: MÁQUINAS (Em construção) -->
+        <div id="telaMaquinas" class="tela">
+            <h2>Gestão de Máquinas</h2>
+            <div class="card">
+                <p>Aqui colocaremos a lista de máquinas vindas do Supabase e o botão de cadastrar novas linhas, conforme a regra de evitar dados fixos no código.</p>
             </div>
         </div>
 
-        <button id="btnSalvar" onclick="salvarLancamento()">SALVAR LANÇAMENTO</button>
+        <!-- TELA 3: PRODUTOS (Em construção) -->
+        <div id="telaProdutos" class="tela">
+            <h2>Gestão de Produtos (SKU)</h2>
+            <div class="card">
+                <p>Aqui faremos o formulário para inserir a "receita" do leite em pó, peso nominal, tara e limites da balança.</p>
+            </div>
+        </div>
+
     </div>
 
     <script>
-        // === 1. CONFIGURAÇÃO DO SUPABASE ===
-        const supabaseUrl = 'https://niznnemagfidmrrlphvj.supabase.co/rest/v1/;
-        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pem5uZW1hZ2ZpZG1ycmxwaHZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc1MjA4MTIsImV4cCI6MjEwMzA5NjgxMn0.Nv41J1-8DtTVt3RRB5HSFCb2f1b098tHzHL_wlFB-yA;
+        // === NAVEGAÇÃO DO MENU ===
+        function mudarTela(idTela, botaoClicado) {
+            // Esconde todas as telas
+            document.querySelectorAll('.tela').forEach(tela => tela.classList.remove('ativa'));
+            // Remove a cor escura de todos os botões do menu
+            document.querySelectorAll('.sidebar button').forEach(btn => btn.classList.remove('ativo'));
+            
+            // Mostra a tela selecionada e marca o botão
+            document.getElementById(idTela).classList.add('ativa');
+            botaoClicado.classList.add('ativo');
+        }
+
+        // === CONEXÃO SUPABASE AQUI ===
+        const supabaseUrl = https://niznnemagfidmrrlphvj.supabase.co/rest/v1/;
+        const supabaseKey = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pem5uZW1hZ2ZpZG1ycmxwaHZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc1MjA4MTIsImV4cCI6MjEwMzA5NjgxMn0.Nv41J1-8DtTVt3RRB5HSFCb2f1b098tHzHL_wlFB-yA
+;
         const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
 
-        let produtosGlobais = [];
-
-        // === 2. INICIALIZAÇÃO E CARREGAMENTO DE DADOS ===
-        async function carregarDadosBase() {
-            // Puxa as máquinas cadastradas[cite: 2, 3]
-            const { data: maquinas } = await supabase.from('machines').select('*');
-            const selectMaquina = document.getElementById('maquina');
-            selectMaquina.innerHTML = '<option value="">Selecione a Máquina</option>';
-            maquinas.forEach(m => {
-                selectMaquina.innerHTML += `<option value="${m.id}">${m.name}</option>`;
-            });
-
-            // Puxa os produtos cadastrados[cite: 2, 3]
-            const { data: produtos } = await supabase.from('products').select('*');
-            produtosGlobais = produtos;
-            const selectProduto = document.getElementById('produto');
-            selectProduto.innerHTML = '<option value="">Selecione o Produto</option>';
-            produtos.forEach(p => {
-                selectProduto.innerHTML += `<option value="${p.id}">SKU: ${p.sku} - ${p.description}</option>`;
-            });
-
-            // Seta data de hoje
-            document.getElementById('dataTurno').valueAsDate = new Date();
-        }
-
-        // === 3. MOTOR DE CÁLCULOS REATIVOS[cite: 2, 3] ===
-        function calcularTudo() {
-            const horas = parseFloat(document.getElementById('horas').value) || 0;
-            const volume = parseFloat(document.getElementById('volume').value) || 0;
-            const rejeitos = parseFloat(document.getElementById('rejeitos').value) || 0;
-            const pesoMedia = parseFloat(document.getElementById('pesoMedia').value) || 0;
-            const produtoId = document.getElementById('produto').value;
-
-            if (!produtoId) return;
-
-            const produtoSelecionado = produtosGlobais.find(p => p.id === produtoId);
-            if(!produtoSelecionado) return;
-
-            // Alerta de Qualidade[cite: 2, 3]
-            const alerta = document.getElementById('alertaQualidade');
-            if (pesoMedia > 0 && (pesoMedia < produtoSelecionado.min_weight_limit || pesoMedia > produtoSelecionado.max_weight_limit)) {
-                alerta.style.display = 'block';
-            } else {
-                alerta.style.display = 'none';
-            }
-
-            // OEE Fictício (Até implementarmos a tela de Matriz) - Assumindo 3000 pac/h para teste
-            const capacidadeNominal = 3000; 
-            if (horas > 0) {
-                const prodTeorica = horas * capacidadeNominal;
-                const oee = ((volume + rejeitos) / prodTeorica) * 100;
-                document.getElementById('oee').value = oee.toFixed(1) + '%';
-            } else {
-                document.getElementById('oee').value = '0.0%';
-            }
-
-            // Perda de Matéria Prima[cite: 2, 3]
-            const pesoNominalGrama = produtoSelecionado.nominal_weight_kg * 1000;
-            let perdaMp = 0;
-            if (pesoMedia > pesoNominalGrama) {
-                perdaMp = (volume * (pesoMedia - pesoNominalGrama)) / 1000;
-            }
-            document.getElementById('perdaMp').value = perdaMp.toFixed(3);
-
-            // Perda de Embalagem[cite: 2, 3]
-            const perdaEmb = (rejeitos * produtoSelecionado.standard_tare_g) / 1000;
-            document.getElementById('perdaEmb').value = perdaEmb.toFixed(3);
-        }
-
-        // === 4. FUNÇÃO PARA SALVAR NO BANCO[cite: 2, 3] ===
-        async function salvarLancamento() {
-            const btn = document.getElementById('btnSalvar');
-            btn.innerText = "Salvando...";
-            btn.disabled = true;
-
-            const payload = {
-                shift_date: document.getElementById('dataTurno').value,
-                shift_number: parseInt(document.getElementById('turno').value),
-                machine_id: document.getElementById('maquina').value,
-                product_id: document.getElementById('produto').value,
-                availability_hours: parseFloat(document.getElementById('horas').value),
-                accepted_volume: parseInt(document.getElementById('volume').value),
-                total_rejects: parseInt(document.getElementById('rejeitos').value),
-                average_weight: parseFloat(document.getElementById('pesoMedia').value),
-                calculated_efficiency: parseFloat(document.getElementById('oee').value) || 0,
-                calculated_mp_loss_kg: parseFloat(document.getElementById('perdaMp').value) || 0,
-                calculated_packaging_loss_kg: parseFloat(document.getElementById('perdaEmb').value) || 0,
-                created_by: "tecnico@laserenissima.com.br" // Email fixo até implementarmos login[cite: 2, 3]
-            };
-
-            const { data, error } = await supabase.from('production_logs').insert([payload]);
-
-            if (error) {
-                alert("Erro ao salvar: " + error.message);
-                console.error(error);
-            } else {
-                alert("Turno salvo com sucesso no Supabase!");
-                window.location.reload(); // Limpa a tela
-            }
-            
-            btn.innerText = "SALVAR LANÇAMENTO";
-            btn.disabled = false;
-        }
-
-        // Inicia o app
-        window.onload = carregarDadosBase;
+        // (O resto do código JavaScript de carregar, calcularTudo e salvarLancamento 
+        // é o mesmo que você já testou antes. Você pode colar ele aqui!)
     </script>
 </body>
 </html>
