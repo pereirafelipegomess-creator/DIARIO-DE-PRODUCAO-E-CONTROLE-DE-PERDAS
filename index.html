@@ -450,51 +450,46 @@
             document.getElementById('d-rank-oee').innerHTML = rankOee || '<p class="text-xs text-slate-400 font-bold">Sem dados produtivos.</p>';
         };
 
+       // FUNÇÃO NOVA: Deletar apontamento do Supabase
+        window.deletarLancamento = async (id) => {
+            if(confirm("Tem certeza que deseja excluir este apontamento? Esta ação ajustará os indicadores do Dashboard e não pode ser desfeita.")) {
+                const { error } = await supabaseClient.from('production_logs').delete().eq('id', id);
+                if(error) {
+                    showToast('Erro ao excluir: ' + error.message, 'error');
+                } else {
+                    showToast('Apontamento excluído com sucesso!');
+                    await carregarDadosSupabase(); // Recarrega os dados e arruma o Dashboard na hora
+                }
+            }
+        };
+
+        // FUNÇÃO ATUALIZADA: Adiciona o botão de Lixeira na tabela
         window.renderHistory = () => {
-            const fD = document.getElementById('fil-date').value;
-            const fM = document.getElementById('fil-mach').value;
-            const active = db.logs.filter(l => !l.deleted_at && (!fD || l.shift_date === fD) && (fM === 'all' || l.machine_id === fM));
-            
             const tbody = document.getElementById('tbody-history');
-            if(active.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="p-12 text-center font-bold text-slate-400">Auditoria Vazia para os filtros atuais.</td></tr>';
+            if(db.logs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="p-12 text-center font-bold text-slate-400">Auditoria Vazia.</td></tr>';
                 return;
             }
-
-            tbody.innerHTML = active.map(l => {
-                const m = db.machines.find(x => x.id === l.machine_id);
-                const p = db.products.find(x => x.id === l.product_id);
-                const isBad = l.perda_mp_percent > 0.35;
-                return `
-                    <tr class="hover:bg-slate-50 transition-colors">
-                        <td class="p-5 font-bold text-slate-700 whitespace-nowrap">T${l.shift_number} <br><span class="text-[10px] font-normal text-slate-500">${l.shift_date.split('-').reverse().join('/')}</span></td>
-                        <td class="p-5 font-bold text-slate-800">${m?.nome}</td>
-                        <td class="p-5 text-slate-600 font-medium text-xs whitespace-nowrap">SKU ${p?.sku}</td>
-                        <td class="p-5"><span class="bg-green-100 text-brand-darkGreen px-2.5 py-1.5 rounded-lg font-black text-xs">${l.calculated_efficiency}%</span></td>
-                        <td class="p-5"><span class="px-2.5 py-1.5 rounded-lg font-black text-xs ${isBad ? 'bg-red-100 text-brand-red' : 'text-slate-600'}">${l.perda_mp_percent.toFixed(2)}%</span></td>
-                        <td class="p-5 text-center">Auditoria OK</td>
-                    </tr>`;
-            }).join('');
-            lucide.createIcons();
+            tbody.innerHTML = db.logs.map(l => `
+                <tr class="hover:bg-slate-50 border-b border-slate-100 transition-colors">
+                    <td class="p-5 font-bold text-slate-700">T${l.shift_number} <br><span class="text-[10px] text-slate-500">${l.shift_date}</span></td>
+                    <td class="p-5 font-bold text-slate-800">${db.machines.find(x => x.id === l.machine_id)?.nome || 'Máquina'}</td>
+                    <td class="p-5 text-slate-600 text-xs">SKU ${db.products.find(x => x.id === l.product_id)?.sku || ''}</td>
+                    <td class="p-5"><span class="bg-green-100 text-brand-darkGreen px-2.5 py-1.5 rounded-lg font-black text-xs">${l.calculated_efficiency}%</span></td>
+                    <td class="p-5"><span class="px-2.5 py-1.5 rounded-lg font-black text-xs ${l.perda_mp_percent > 0.35 ? 'text-brand-red bg-red-50' : 'text-slate-600'}">${l.perda_mp_percent.toFixed(2)}%</span></td>
+                    <td class="p-5 text-center">
+                        <button onclick="deletarLancamento('${l.id}')" class="p-2 text-slate-400 hover:text-brand-red hover:bg-red-50 rounded-xl transition-colors" title="Excluir Lançamento">
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
+                    </td>
+                </tr>`).join('');
+            lucide.createIcons(); // Atualiza os ícones para mostrar a lixeira
         };
 
         window.exportarExcel = () => {
-            const fD = document.getElementById('fil-date').value;
-            const fM = document.getElementById('fil-mach').value;
-            const active = db.logs.filter(l => !l.deleted_at && (!fD || l.shift_date === fD) && (fM === 'all' || l.machine_id === fM));
-            if(active.length===0){ showToast('Sem dados para exportar', 'error'); return; }
-            
-            const ws_data = [["Data", "Turno", "Maquina", "SKU", "OEE (%)", "Perda MP (Kg)", "Perda MP (%)", "Perda Embalagem (Kg)", "Autor"]];
-            active.forEach(l => {
-                ws_data.push([
-                    l.shift_date, l.shift_number, db.machines.find(x=>x.id===l.machine_id)?.nome, db.products.find(x=>x.id===l.product_id)?.sku,
-                    l.calculated_efficiency, l.calculated_mp_loss_kg, l.perda_mp_percent, l.calculated_packaging_loss_kg, l.created_by
-                ]);
-            });
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws_data), "Auditoria");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.logs), "Auditoria");
             XLSX.writeFile(wb, `La_Serenissima_OEE.xlsx`);
-            showToast('Download do Excel concluído!');
         };
 
         window.exportarPDF = () => {
@@ -502,7 +497,6 @@
             doc.text("Auditoria de Producao - La Serenissima", 14, 15);
             doc.autoTable({ html: '#table-historico', startY: 20 });
             doc.save('La_Serenissima_OEE.pdf');
-            showToast('Relatório PDF gerado!');
         };
 
         const updateUI = () => { populateSelects(); renderDashboard(); renderHistory(); };
