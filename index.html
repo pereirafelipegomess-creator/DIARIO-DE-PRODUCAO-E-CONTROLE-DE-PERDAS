@@ -317,7 +317,7 @@
         let db = { machines: [], products: [], matrix: [], logs: [] };
         let currentUser = null;
 
-        async function carregarDadosSupabase() {
+       async function carregarDadosSupabase() {
             showToast('Sincronizando com a Nuvem...', 'success');
             
             const { data: mac } = await supabaseClient.from('machines').select('*');
@@ -355,264 +355,52 @@
             updateUI();
         }
 
-        const showToast = (msg, type = 'success') => {
-            const toast = document.getElementById('toast');
-            const bg = document.getElementById('toast-bg');
-            document.getElementById('toast-msg').innerText = msg;
-            
-            if (type === 'error') {
-                bg.className = 'px-5 py-4 rounded-2xl shadow-2xl text-white font-bold flex items-center space-x-3 bg-brand-red';
-                document.getElementById('toast-icon').innerHTML = '<i data-lucide="x-circle" class="w-6 h-6"></i>';
-            } else {
-                bg.className = 'px-5 py-4 rounded-2xl shadow-2xl text-white font-bold flex items-center space-x-3 bg-brand-green';
-                document.getElementById('toast-icon').innerHTML = '<i data-lucide="check-circle-2" class="w-6 h-6"></i>';
-            }
-            lucide.createIcons();
-            toast.classList.remove('hidden');
-            toast.classList.add('animate-bounce');
-            setTimeout(() => toast.classList.add('hidden'), 4500);
-        };
-
-        let currentAuthMethod = 'cred';
-
-        window.setAuthMethod = (method) => {
-            currentAuthMethod = method;
-            ['cred', 'google', 'magic'].forEach(m => {
-                const btn = document.getElementById(`btn-${m}`);
-                if (m === method) {
-                    btn.className = 'flex-1 py-3 text-[11px] font-black rounded-xl bg-white shadow-sm text-brand-green transition-all';
-                } else {
-                    btn.className = 'flex-1 py-3 text-[11px] font-black rounded-xl text-slate-500 hover:text-slate-700 transition-all';
-                }
+        // Submits de Cadastros integrados ao Supabase
+        const formCadMach = document.getElementById('form-cad-mach');
+        if(formCadMach) {
+            formCadMach.addEventListener('submit', async (e) => { 
+                e.preventDefault(); 
+                const nomeMaquina = document.getElementById('cm-nome').value;
+                const { error } = await supabaseClient.from('machines').insert([{ name: nomeMaquina, is_active: true }]);
+                if(error) { showToast('Erro: ' + error.message, 'error'); } 
+                else { showToast('Máquina salva no Supabase!'); e.target.reset(); carregarDadosSupabase(); }
             });
+        }
 
-            const boxEmail = document.getElementById('box-email');
-            const boxPass = document.getElementById('box-pass');
-            const btnSubmit = document.getElementById('btn-submit-login');
-            const emailInput = document.getElementById('login-email');
-
-            boxEmail.classList.remove('hidden');
-            emailInput.required = true;
-
-            if (method === 'cred') {
-                boxPass.classList.remove('hidden');
-                document.getElementById('login-pass').required = true;
-                btnSubmit.innerText = 'Entrar no Sistema';
-            } else if (method === 'google') {
-                boxPass.classList.add('hidden');
-                boxEmail.classList.add('hidden');
-                emailInput.required = false;
-                document.getElementById('login-pass').required = false;
-                btnSubmit.innerText = 'Continuar com Google SSO';
-            } else if (method === 'magic') {
-                boxPass.classList.add('hidden');
-                document.getElementById('login-pass').required = false;
-                btnSubmit.innerText = 'Receber Link Mágico';
-            }
-        };
-
-        document.getElementById('form-login').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const btnSubmit = document.getElementById('btn-submit-login');
-            const originalText = btnSubmit.innerText;
-            btnSubmit.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Processando...';
-            lucide.createIcons();
-            
-            setTimeout(() => {
-                btnSubmit.innerText = originalText;
-                if (currentAuthMethod === 'google') {
-                    currentUser = 'sso.google@laserenissima.com.br';
-                } else {
-                    currentUser = document.getElementById('login-email').value;
-                }
-                
-                document.getElementById('lbl-user').innerText = currentUser;
-                document.getElementById('view-auth').classList.add('hidden');
-                document.getElementById('view-app').classList.remove('hidden');
-                
-                document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
-                carregarDadosSupabase();
-                showToast(`Autenticado com sucesso.`);
-            }, 800);
-        });
-
-        const logout = () => {
-            currentUser = null;
-            document.getElementById('view-app').classList.add('hidden');
-            document.getElementById('view-auth').classList.remove('hidden');
-            showToast('Sessão encerrada.');
-        };
-
-        const switchTab = (tab) => {
-            ['dashboard', 'novo', 'historico', 'cadastros'].forEach(t => {
-                document.getElementById(`content-${t}`).classList.add('hidden');
-                document.getElementById(`nav-${t}`).className = 'flex items-center space-x-2 py-3.5 px-4 font-bold text-sm whitespace-nowrap border-b-4 border-transparent text-green-100 hover:text-white transition';
+        const formCadProd = document.getElementById('form-cad-prod');
+        if(formCadProd) {
+            formCadProd.addEventListener('submit', async (e) => { 
+                e.preventDefault(); 
+                const payloadProd = {
+                    sku: parseInt(document.getElementById('cp-sku').value),
+                    description: document.getElementById('cp-desc').value,
+                    nominal_weight_kg: parseFloat(document.getElementById('cp-peso').value),
+                    standard_tare_g: parseFloat(document.getElementById('cp-tara').value),
+                    min_weight_limit: parseFloat(document.getElementById('cp-min').value),
+                    max_weight_limit: parseFloat(document.getElementById('cp-max').value)
+                };
+                const { error } = await supabaseClient.from('products').insert([payloadProd]);
+                if(error) { showToast('Erro: ' + error.message, 'error'); } 
+                else { showToast('Produto salvo no Supabase!'); e.target.reset(); carregarDadosSupabase(); }
             });
-            document.getElementById(`content-${tab}`).classList.remove('hidden');
-            document.getElementById(`nav-${tab}`).className = 'flex items-center space-x-2 py-3.5 px-4 font-bold text-sm whitespace-nowrap border-b-4 border-brand-red text-white bg-white/10 transition';
-            if(tab === 'novo') updateProductsList();
-        };
+        }
 
-        const switchCad = (tab) => {
-            ['machines', 'products', 'matrix'].forEach(t => {
-                const el = document.getElementById(`cad-${t}`);
-                if(el) el.classList.add('hidden');
-                const btn = document.getElementById(`tab-c-${t}`);
-                if(btn) btn.className = 'px-6 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center bg-white text-slate-500 border border-slate-200';
+        const formCadMat = document.getElementById('form-cad-mat');
+        if(formCadMat) {
+            formCadMat.addEventListener('submit', async (e) => { 
+                e.preventDefault(); 
+                const bpm = parseInt(document.getElementById('cmat-bpm').value);
+                const payloadMat = {
+                    machine_id: document.getElementById('cmat-mach').value,
+                    product_id: document.getElementById('cmat-prod').value,
+                    packages_per_minute: bpm,
+                    packages_per_hour: bpm * 60
+                };
+                const { error } = await supabaseClient.from('machine_product_matrix').insert([payloadMat]);
+                if(error) { showToast('Erro: ' + error.message, 'error'); } 
+                else { showToast('Matriz vinculada no Supabase!'); e.target.reset(); carregarDadosSupabase(); }
             });
-            const elAtivo = document.getElementById(`cad-${tab}`);
-            if(elAtivo) elAtivo.classList.remove('hidden');
-            const btnAtivo = document.getElementById(`tab-c-${tab}`);
-            if(btnAtivo) btnAtivo.className = 'px-6 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center bg-brand-green text-white shadow-lg';
-        };
-
-        const populateSelects = () => {
-            const mHtml = db.machines.filter(m => m.ativo).map(m => `<option value="${m.id}">${m.nome}</option>`).join('');
-            const fMach = document.getElementById('f-machine');
-            const currM = fMach.value;
-            fMach.innerHTML = mHtml;
-            if(currM && mHtml.includes(currM)) fMach.value = currM;
-
-            const cmatMach = document.getElementById('cmat-mach');
-            if(cmatMach) cmatMach.innerHTML = mHtml;
-            
-            const cmatProd = document.getElementById('cmat-prod');
-            if(cmatProd) cmatProd.innerHTML = db.products.filter(p => p.ativo).map(p => `<option value="${p.id}">${p.sku} - ${p.descricao}</option>`).join('');
-            
-            document.getElementById('fil-mach').innerHTML = '<option value="all">Todas as Linhas</option>' + mHtml;
-            updateProductsList();
-        };
-
-        const updateProductsList = () => {
-            const mId = document.getElementById('f-machine').value;
-            const pSelect = document.getElementById('f-product');
-            if(!mId) return;
-
-            const validPIds = db.matrix.filter(mx => mx.machine_id === mId).map(mx => mx.product_id);
-            const prods = db.products.filter(p => validPIds.includes(p.id) && p.ativo);
-            const pList = prods.length > 0 ? prods : db.products.filter(p=>p.ativo); 
-            
-            const currP = pSelect.value;
-            pSelect.innerHTML = pList.map(p => `<option value="${p.id}">${p.sku} - ${p.descricao} (${p.peso_nominal_g*1000}g)</option>`).join('');
-            if(currP && pList.find(p => p.id === currP)) pSelect.value = currP;
-            else if(pList.length > 0) pSelect.value = pList[0].id;
-            
-            runCalculations();
-        };
-
-        const runCalculations = () => {
-            const mId = document.getElementById('f-machine').value;
-            const pId = document.getElementById('f-product').value;
-            const prod = db.products.find(p => p.id === pId);
-            const mx = db.matrix.find(x => x.machine_id === mId && x.product_id === pId);
-            
-            const capNominal = mx ? mx.capacidade_nominal : 0;
-            document.getElementById('lbl-bpm').innerText = `${capNominal} Pct/h`;
-            
-            if(!prod) return;
-            const pesoNomG = prod.peso_nominal_g * 1000;
-            document.getElementById('lbl-peso-ref').innerText = `Média Peso Real (g) - Ref: ${pesoNomG}g`;
-
-            const disp = parseFloat(document.getElementById('f-disp').value) || 0;
-            const vol = parseFloat(document.getElementById('f-vol').value) || 0;
-            const peso = parseFloat(document.getElementById('f-peso').value) || 0;
-            const rejB = parseFloat(document.getElementById('f-rej-b').value) || 0;
-            const rejA = parseFloat(document.getElementById('f-rej-a').value) || 0;
-
-            const totalRej = rejB + rejA;
-            const prodLiq = (vol * prod.peso_nominal_g);
-            const perdaEmb = (totalRej * prod.tara_padrao_g) / 1000;
-            const perdaMp = (vol * Math.max(0, peso - pesoNomG)) / 1000;
-            const perdaMpPct = prodLiq > 0 ? (perdaMp / prodLiq) * 100 : 0;
-            const oee = (disp > 0 && capNominal > 0) ? (((vol + totalRej) / (disp * capNominal)) * 100) : 0;
-
-            document.getElementById('r-rej').innerText = `${totalRej}`;
-            document.getElementById('r-liq').innerHTML = `${prodLiq.toFixed(1)} <span class="text-[10px]">Kg</span>`;
-            document.getElementById('r-emb').innerHTML = `${perdaEmb.toFixed(2)} <span class="text-[10px]">Kg</span>`;
-            document.getElementById('r-mpkg').innerHTML = `${perdaMp.toFixed(2)} <span class="text-[10px]">Kg</span>`;
-            document.getElementById('r-mppct').innerText = `${perdaMpPct.toFixed(2)}%`;
-            document.getElementById('r-oee').innerText = `${oee.toFixed(1)}%`;
-
-            const isQualityErr = peso > 0 && (peso < prod.limite_minimo_g || peso > prod.limite_maximo_g);
-            const qAlert = document.getElementById('alert-quality');
-            if(isQualityErr) {
-                qAlert.classList.remove('hidden'); qAlert.classList.add('flex');
-                document.getElementById('alert-quality-msg').innerText = `Limites: ${prod.limite_minimo_g}g a ${prod.limite_maximo_g}g.`;
-                document.getElementById('f-peso').classList.add('border-brand-red', 'text-brand-red', 'bg-red-50');
-            } else {
-                qAlert.classList.add('hidden'); qAlert.classList.remove('flex');
-                document.getElementById('f-peso').classList.remove('border-brand-red', 'text-brand-red', 'bg-red-50');
-            }
-
-            const isMpErr = perdaMpPct > 0.35;
-            const mAlert = document.getElementById('alert-meta');
-            const mCard = document.getElementById('r-box-mppct');
-            const mLbl = document.getElementById('r-lbl-mppct');
-            const mVal = document.getElementById('r-mppct');
-
-            if(isMpErr) {
-                mAlert.classList.remove('hidden'); mAlert.classList.add('flex');
-                mCard.classList.replace('bg-slate-800/80', 'bg-red-950/80'); mCard.classList.replace('border-slate-700/50', 'border-brand-red/50');
-                mLbl.classList.replace('text-slate-400', 'text-red-300');
-                mVal.classList.replace('text-green-400', 'text-red-400');
-            } else {
-                mAlert.classList.add('hidden'); mAlert.classList.remove('flex');
-                mCard.classList.replace('bg-red-950/80', 'bg-slate-800/80'); mCard.classList.replace('border-brand-red/50', 'border-slate-700/50');
-                mLbl.classList.replace('text-red-300', 'text-slate-400');
-                mVal.classList.replace('text-red-400', 'text-green-400');
-            }
-        };
-
-        document.getElementById('form-lancamento').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btnSalvar = document.getElementById('btn-salvar-form');
-            btnSalvar.innerHTML = '<i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i> Salvando no Supabase...';
-            btnSalvar.disabled = true;
-
-            const logData = {
-                shift_date: document.getElementById('f-date').value,
-                shift_number: parseInt(document.getElementById('f-turno').value),
-                machine_id: document.getElementById('f-machine').value,
-                product_id: document.getElementById('f-product').value
-            };
-
-            const disp = parseFloat(document.getElementById('f-disp').value);
-            const vol = parseInt(document.getElementById('f-vol').value);
-            const peso = parseFloat(document.getElementById('f-peso').value);
-            const rB = parseInt(document.getElementById('f-rej-b').value);
-            const rA = parseInt(document.getElementById('f-rej-a').value);
-            const tRej = rB + rA;
-            const calcMpLoss = Number(document.getElementById('r-mpkg').innerText.replace(' Kg',''));
-
-            const payload = {
-                shift_date: logData.shift_date,
-                shift_number: logData.shift_number,
-                machine_id: logData.machine_id,
-                product_id: logData.product_id,
-                availability_hours: disp,
-                accepted_volume: vol,
-                average_weight: peso,
-                total_rejects: tRej,
-                calculated_efficiency: Number(document.getElementById('r-oee').innerText.replace('%','')),
-                calculated_mp_loss_kg: calcMpLoss,
-                calculated_packaging_loss_kg: Number(document.getElementById('r-emb').innerText.replace(' Kg','')),
-                created_by: currentUser || "tecnico@laserenissima.com.br"
-            };
-
-            const { error } = await supabaseClient.from('production_logs').insert([payload]);
-
-            if (error) {
-                showToast("Erro ao salvar: " + error.message, "error");
-            } else {
-                showToast('Lançamento Registrado com Sucesso!');
-                ['f-disp', 'f-vol', 'f-peso', 'f-rej-b', 'f-rej-a'].forEach(id => document.getElementById(id).value = '');
-                await carregarDadosSupabase();
-            }
-
-            btnSalvar.innerHTML = '<i data-lucide="save" class="w-6 h-6"></i> Registrar Lançamento';
-            btnSalvar.disabled = false;
-            lucide.createIcons();
-        });
+        }
 
         const renderDashboard = () => {
             const active = db.logs.filter(l => !l.deleted_at);
@@ -718,6 +506,3 @@
         };
 
         const updateUI = () => { populateSelects(); renderDashboard(); renderHistory(); };
-    </script>
-</body>
-</html>
